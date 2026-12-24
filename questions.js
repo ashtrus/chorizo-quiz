@@ -5,7 +5,7 @@
 
 const QUIZ = {
   sign: "How Well Do You Know Me?",
-  welcome: "Good evening! I'm Chorizo, your host. Yes, the dog. Tonight's only subject is the person you married.",
+  welcome: "Good evening! I'm Chorizo, your host. Tonight's only subject is the person you married.",
   start: "I was born ready",
 
   questions: [
