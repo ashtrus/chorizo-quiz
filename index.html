@@ -33,7 +33,10 @@ main{position:relative;z-index:1;min-height:var(--vh,100svh);display:flex;flex-d
 .screen h2{font:400 clamp(1.35rem,5.9vw,1.75rem)/1.15 var(--display);text-wrap:balance}
 #q:focus{outline:none}.answers .good .vote{color:inherit}
 .stage{display:grid;justify-items:center}
-.say{position:relative;width:100%;background:var(--cream);color:var(--ink);border-radius:14px;padding:.55rem .8rem;margin-bottom:.5rem;line-height:1.25;min-height:3.6rem;display:grid;align-items:center}.say::after{content:"";position:absolute;left:39%;top:99%;border:9px solid #0000;border-top:12px solid var(--cream);border-bottom:0}
+.say{--b:var(--cream);position:relative;width:100%;background:var(--b);transition:background .25s;color:var(--ink);border-radius:14px;padding:.55rem .8rem;margin-bottom:.5rem;line-height:1.25;min-height:3.6rem;display:grid;align-items:center}.say::after{content:"";position:absolute;left:39%;top:99%;border:9px solid #0000;border-top:12px solid var(--b);border-bottom:0;transition:border-color .25s}
+.typed span{opacity:0}.typed.all span{opacity:1}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.happy .say{--b:var(--sun);font-weight:700}.sad .say{--b:#ffc9c4;font-weight:700}
+.pop{animation:pop .45s;transform-origin:42% 100%}@keyframes pop{0%{transform:scale(.8)}55%{transform:scale(1.07)}}
 .host{width:206px;height:102px;display:block}
 .host g{transform-box:fill-box}.mood-happy,.mood-sad{display:none}
 .talk .jaw{animation:talk .16s steps(2) infinite alternate}@keyframes talk{to{transform:translateY(4px)}}
@@ -52,7 +55,7 @@ main{position:relative;z-index:1;min-height:var(--vh,100svh);display:flex;flex-d
 .life button:disabled{opacity:.38;text-decoration:line-through;cursor:default}
 .heart{position:fixed;z-index:3;pointer-events:none;font-size:1.8rem;top:-3rem;animation:fall 3.4s linear forwards}@keyframes fall{to{translate:0 115vh;rotate:200deg}}
 @media(max-height:760px){main{padding-top:.95rem;padding-bottom:.7rem}.sign{padding:.75rem 1.8rem 1.25rem}.cabinet{padding:20px 12px 10px}.screen{padding-top:.75rem;min-height:212px;gap:.4rem}.host{width:176px;height:87px}.say{min-height:3.2rem;padding:.45rem .75rem}.answers{gap:7px;padding-top:11px}.answers button{min-height:44px;padding-block:.4rem}.life{padding-top:11px}.life button{min-height:44px}}
-@media(prefers-reduced-motion:reduce){.bulb,.host,.jaw,.tail{animation:none!important}.heart{display:none}}
+@media(prefers-reduced-motion:reduce){.bulb,.host,.jaw,.tail,.pop{animation:none!important}.heart{display:none}}
 </style>
 <style id="machine-css" media="not all">
 :root{--plum:#4a1030;--mint:#9fd8c4;--mint2:#5fae97;--deep:#1f5a4b;--red:#d7263d;--cream:#fff3dc;--ink:#33121f;--sun:#ffc445;
@@ -177,7 +180,7 @@ dialog[open] .ticket{animation:print .9s steps(14)}
 <section class="saved" id="saved" hidden><h2>Dates we owe each other</h2><ul id="list"></ul></section>
 <dialog id="dlg" aria-labelledby="tt"><div class="ticket"><h2 id="tt"></h2><ul id="tl"></ul><p class="fine" id="fine"></p></div><div class="acts"><button id="send" type="button">Copy this date</button><button id="again" type="button">Plan another</button></div></dialog>
 </template>
-<script src="questions.js?v=12241203"></script><script src="dates.js?v=12241203"></script><script src="haptics.js?v=12241203"></script>
+<script src="questions.js?v=12241205"></script><script src="dates.js?v=12241205"></script><script src="haptics.js?v=12241205"></script>
 <script>
 // Two scenes on one page: the quiz, then the date night machine (also at #dates)
 // Fills the phone screen where the browser allows it
@@ -217,7 +220,16 @@ const yay = () => { woof(.45); woof(.66); },
 
 let kisses = 0, turn = 0, busy = false;
 const rig = $('rig'), used = {};
-async function say(text, mood = '') { rig.classList.remove('happy', 'sad'); if (mood) { void rig.offsetWidth; rig.classList.add(mood); } $('say').textContent = text; rig.classList.add('talk'); const t = ++turn; await wait(Math.min(1500, text.length * 28)); if (t === turn) rig.classList.remove('talk'); }
+// Chorizo's lines are typed out. The whole line is laid out from the start, so the bubble never changes size while typing
+async function say(text, mood = '') {
+  const t = ++turn, box = $('say'), line = el('span', 'typed'), read = el('span', 'sr', text);
+  rig.classList.remove('happy', 'sad'); box.classList.remove('pop'); void rig.offsetWidth; if (mood) { rig.classList.add(mood); box.classList.add('pop'); }
+  line.setAttribute('aria-hidden', 'true'); for (const c of text) line.append(el('span', '', c)); box.replaceChildren(read, line);
+  if (calm) { line.classList.add('all'); return; }
+  rig.classList.add('talk'); if (mood) await wait(250);
+  for (const c of line.children) { if (t !== turn) return; c.style.opacity = 1; await wait(/[.!?,]/.test(c.textContent) ? 170 : 26); }
+  if (t === turn) rig.classList.remove('talk');
+}
 const button = (box, text, fn, cls) => { const b = el('button', cls, text); b.type = 'button'; box.append(b); haptic(b); b.onclick = () => { wake(); fn(b); }; return b; };
 const keys = () => [...$('answers').querySelectorAll('button')];
 // One big button, resolved when tapped
@@ -247,7 +259,7 @@ async function show() {
     now = q; busy = false; $('life').hidden = false; heading(`Question ${i + 1} of ${Q.questions.length}`, q.q);
     say(i === Q.questions.length - 1 ? lines[6] : lines[i % 6]);
     const b = await choose(shuffle(q.answers)), good = text(b) === q.answers[0];
-    $('say').textContent = 'Is that your final answer? Too late, it is.'; rig.classList.add('drum'); drum(1.5); await wait(calm ? 500 : 1700); rig.classList.remove('drum');
+    say('Is that your final answer? Too late, it is.'); rig.classList.add('drum'); drum(1.5); await wait(calm ? 500 : 1700); rig.classList.remove('drum');
     keys().find(k => text(k) === q.answers[0]).classList.add('good'); if (!good) b.classList.add('bad');
     kisses += good ? 10 : 5; good ? (chime(), yay()) : aww(); $('pot').textContent = `${kisses} kisses won`;
     say(good ? q.right : q.wrong + ' Five kisses for trying.', good ? 'happy' : 'sad');
